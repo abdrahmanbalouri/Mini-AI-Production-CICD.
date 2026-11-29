@@ -10,6 +10,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OLLAMA_URL: ${OLLAMA_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     healthcheck:
       test:
         [
