@@ -14,41 +14,41 @@ client = TestClient(main.app)
 
 @pytest.fixture(autouse=True)
 def no_ollama(monkeypatch):
-    """كتطفي Ollama فاش كانو الاختبارات باش ما يبقاش اتصال بالشبكة."""
+    """Disable Ollama during tests to avoid network calls."""
     monkeypatch.setattr(main, "OLLAMA_URL", "")
 
 
 async def fake_ollama(question):
-    """كتقلد جواب Ollama بلا ما نستعملو الشبكة."""
+    """Return a fake Ollama answer without using the network."""
     return "Ollama answer"
 
 
 def ollama_handler(request):
-    """كتقلد رد Ollama على HTTP."""
+    """Return a fake Ollama HTTP response."""
     return httpx.Response(200, json={"response": "Ollama answer"})
 
 
 async def broken_ollama(question):
-    """كتقلد Ollama اللي طايح باش نختبرو fallback."""
+    """Simulate a failing Ollama service to test the fallback."""
     raise httpx.ConnectError("down")
 
 
 def test_health():
-    """اختبار integration: health كيرجع ok."""
+    """Integration test: /health returns ok."""
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
 
 def test_ask_local():
-    """اختبار integration: /ask كيرجع جواب محلي."""
+    """Integration test: /ask returns a local answer."""
     response = client.post("/ask", json={"question": "What is Python?"})
     assert response.status_code == 200
     assert "Python" in response.json()["answer"]
 
 
 def test_ask_validation():
-    """اختبار validation: سؤال قصير بزاف كيرجع 422."""
+    """Validation test: a too-short question returns 422."""
     response = client.post("/ask", json={"question": "x"})
     assert response.status_code == 422
 
@@ -63,12 +63,12 @@ def test_ask_validation():
     ],
 )
 def test_local_answer(question, expected):
-    """اختبار unit: الأجوبة المحلية كتخدم بلا Ollama."""
+    """Unit test: local answers work without Ollama."""
     assert expected in main.local_answer(question)
 
 
 def test_ask_ollama(monkeypatch):
-    """اختبار unit: ask_ollama كتقرا الجواب من HTTP."""
+    """Unit test: ask_ollama reads the answer over HTTP."""
     monkeypatch.setattr(main, "OLLAMA_URL", "http://ollama")
     transport = httpx.MockTransport(ollama_handler)
     monkeypatch.setattr(
@@ -78,7 +78,7 @@ def test_ask_ollama(monkeypatch):
 
 
 def test_ask_ollama_success(monkeypatch):
-    """اختبار integration: /ask كيستعمل Ollama إلى كان متوفر."""
+    """Integration test: /ask uses Ollama when it is available."""
     monkeypatch.setattr(main, "OLLAMA_URL", "http://ollama")
     monkeypatch.setattr(main, "ask_ollama", fake_ollama)
     response = client.post("/ask", json={"question": "Test"})
@@ -86,7 +86,7 @@ def test_ask_ollama_success(monkeypatch):
 
 
 def test_ask_ollama_fallback(monkeypatch):
-    """اختبار error handling: إلى طاح Ollama كنرجعو جواب محلي."""
+    """Error-handling test: a failing Ollama falls back to a local answer."""
     monkeypatch.setattr(main, "OLLAMA_URL", "http://ollama")
     monkeypatch.setattr(main, "ask_ollama", broken_ollama)
     response = client.post("/ask", json={"question": "hello"})

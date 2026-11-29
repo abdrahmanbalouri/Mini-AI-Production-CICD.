@@ -19,19 +19,19 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2")
 
 
 class AskRequest(BaseModel):
-    """السؤال اللي كيجي من المستخدم، خاصو يكون بين 2 و 500 حرف."""
+    """Question sent by the user; must be 2 to 500 characters long."""
 
     question: str = Field(min_length=2, max_length=500)
 
 
 class AskResponse(BaseModel):
-    """الجواب اللي كيرجع للمستخدم."""
+    """Answer returned to the user."""
 
     answer: str
 
 
 def local_answer(question: str) -> str:
-    """كتجاوب محلياً بلا إنترنت إلى ما كانش Ollama."""
+    """Return a simple local answer without calling Ollama."""
     words = set(question.lower().replace("?", " ").replace("!", " ").split())
     if words & {"hello", "hi", "salam", "salut"}:
         return "Salam! Ana agent c. Kifach n3awnek?"
@@ -43,7 +43,7 @@ def local_answer(question: str) -> str:
 
 
 async def ask_ollama(question: str) -> str:
-    """كتسول Ollama بشكل async وكتجيب الجواب ديالو."""
+    """Call Ollama asynchronously and return its answer."""
     payload = {"model": OLLAMA_MODEL, "prompt": question, "stream": False}
     async with httpx.AsyncClient(timeout=10) as client:
         response = await client.post(f"{OLLAMA_URL}/api/generate", json=payload)
@@ -53,13 +53,13 @@ async def ask_ollama(question: str) -> str:
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    """كتشاف واش الـ API خدامة."""
+    """Return the API health status."""
     return {"status": "ok"}
 
 
 @app.post("/ask", response_model=AskResponse)
 async def ask(body: AskRequest) -> AskResponse:
-    """كتاخد سؤال، كتستعمل Ollama إلى كان، وإلا كترجع جواب محلي."""
+    """Answer with Ollama when configured, otherwise use the local fallback."""
     logger.info("Question received: %s", body.question)
     if OLLAMA_URL:
         try:
